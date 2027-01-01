@@ -1,4 +1,4 @@
-//! A library for parsing a URCL command line into its Path, Action and Flags.
+#![doc = include_str!("../README.md")]
 
 #[cfg(unix)]
 mod command_line;

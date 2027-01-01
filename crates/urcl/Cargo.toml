@@ -6,6 +6,9 @@ rust-version = "1.85"
 license = "Apache-2.0"
 description = "Parse a URCL command line into its Path, Action and Flags."
 repository = "https://github.com/mice-labs/urcl-rs"
+readme = "README.md"
+keywords = ["urcl", "cli", "command-line", "parser"]
+categories = ["command-line-interface", "parser-implementations"]
 
 [lints]
 workspace = true
