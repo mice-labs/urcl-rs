@@ -1,3 +1,7 @@
 [workspace]
 members = ["crates/urcl"]
 resolver = "3"
+
+[workspace.lints.clippy]
+needless_pass_by_value = "warn"
+clone_on_ref_ptr = "warn"
