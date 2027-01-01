@@ -108,7 +108,7 @@ pub fn parse<'a>(tokens: &[&'a [u8]]) -> Result<Parse<'a>, Error> {
     let (positional, rest) = tokens.split_at(positional_count);
 
     let (last, before) = positional.split_last().ok_or(Error::NoAction)?;
-    let action = name(last).ok_or(Error::ActionNotAName {
+    let action = as_name(last).ok_or(Error::ActionNotAName {
         index: before.len(),
     })?;
     if let Some(index) = before.iter().position(|token| token.is_empty()) {
@@ -131,7 +131,7 @@ pub fn parse<'a>(tokens: &[&'a [u8]]) -> Result<Parse<'a>, Error> {
     })
 }
 
-fn name(octets: &[u8]) -> Option<&str> {
+fn as_name(octets: &[u8]) -> Option<&str> {
     let text = str::from_utf8(octets).ok()?;
     let matches = text.starts_with(|first: char| first.is_ascii_lowercase())
         && text
@@ -146,7 +146,7 @@ fn flag_occurrence(token: &[u8]) -> Option<(&str, Option<&[u8]>)> {
         Some(equals) => (&body[..equals], Some(&body[equals + 1..])),
         None => (body, None),
     };
-    Some((name(before_value)?, value))
+    Some((as_name(before_value)?, value))
 }
 
 fn group_by_name<'a>(occurrences: Vec<(&'a str, Option<&'a [u8]>)>) -> Vec<Flag<'a>> {
