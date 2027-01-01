@@ -7,7 +7,8 @@ use crate::{Error, Parse};
 ///
 /// It owns their octets, so that a [`Parse`] can borrow from them. It exists only on Unix
 /// (`cfg(unix)`), where the operating system passes tokens as octets. Elsewhere, such as on
-/// Windows, build the tokens as octets yourself and call [`parse`](crate::parse()).
+/// Windows, build the tokens as octets yourself, as the UTF-8 octets of each token, and call
+/// [`parse`](crate::parse()).
 ///
 /// ```
 /// let command_line = urcl::CommandLine::from_env();

@@ -21,13 +21,13 @@ Action, at which token.
 let tokens: [&[u8]; 5] = [b"inbox", b"bob", b"list", b"--format=json", b"--unread"];
 let parse = urcl::parse(&tokens).expect("the tokens are a conforming command line");
 
-let segments: Vec<&str> = parse
+let segments: Option<Vec<&str>> = parse
     .path()
     .segments()
     .iter()
-    .filter_map(|segment| segment.to_str())
+    .map(|segment| segment.to_str())
     .collect();
-assert_eq!(segments, ["inbox", "bob"]);
+assert_eq!(segments, Some(vec!["inbox", "bob"]));
 assert_eq!(parse.action().as_str(), "list");
 
 let format = parse.flag("format").expect("the command line gives `--format`");
