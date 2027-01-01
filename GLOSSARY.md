@@ -7,3 +7,8 @@ not copied here. Terms of this repo's own are added below as they are resolved
 (`/mattpocock-skills:domain-modeling`).
 
 ## Language
+
+**Error**:
+Why a command line that is not conforming has no Parse: the one rule of section 3.2 of the
+Specification it broke and, unless there is no Action, the index of the token that broke it.
+_Avoid_: failure, diagnostic

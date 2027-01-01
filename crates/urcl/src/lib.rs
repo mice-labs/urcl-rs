@@ -1,3 +1,7 @@
 //! A library for parsing a URCL command line into its Path, Action and Flags.
-//!
-//! The crate has no items yet; the parser arrives with a later task.
+
+mod error;
+mod parse;
+
+pub use error::Error;
+pub use parse::{Action, Flag, Parse, Path, Segment, parse};
