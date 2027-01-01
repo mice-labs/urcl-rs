@@ -1,0 +1,8 @@
+[package]
+name = "urcl"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+description = "Parse a URCL command line into its Path, Action and Flags."
+repository = "https://github.com/mice-labs/urcl-rs"
