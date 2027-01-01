@@ -48,5 +48,4 @@ occurrence: the octets of its value, which can be empty (`--name=`), or no value
 `CommandLine` holds the tokens given to the running process, without the one that names the
 program, and exists only where the operating system passes them as octets, which is on Unix.
 Where `cfg(unix)` is false, as on Windows, it does not exist: build the tokens as octets
-yourself, such as the UTF-8 octets of each token, and call `parse`. UTF-16 octets, which is
-how Windows holds a token, fail with `Error::ActionNotAName`.
+yourself, as the UTF-8 octets of each token, and call `parse`.
