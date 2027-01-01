@@ -14,11 +14,12 @@ The crate for OpenURCL will share this repository.
 
 `parse` takes the tokens of a command line as octets, without the token that names the
 program. It returns a `Parse` that borrows from them, or the one `Error` that says which
-rule of section 3.2 of the Specification the command line breaks and at which token.
+rule of section 3.2 of the Specification the command line breaks and, except when it has no
+Action, at which token.
 
 ```rust
 let tokens: [&[u8]; 5] = [b"inbox", b"bob", b"list", b"--format=json", b"--unread"];
-let parse = urcl::parse(&tokens)?;
+let parse = urcl::parse(&tokens).expect("the tokens are a conforming command line");
 
 let segments: Vec<&str> = parse
     .path()
@@ -34,9 +35,8 @@ assert_eq!(format.occurrences(), [Some(&b"json"[..])]);
 let unread = parse.flag("unread").expect("the command line gives `--unread`");
 assert_eq!(unread.occurrences(), [None]);
 
-let refused = urcl::parse(&[b"--unread".as_slice(), b"inbox"]);
-assert_eq!(refused, Err(urcl::Error::NoAction));
-# Ok::<(), urcl::Error>(())
+let not_conforming = urcl::parse(&[b"--unread".as_slice(), b"inbox"]);
+assert_eq!(not_conforming, Err(urcl::Error::NoAction));
 ```
 
 A Segment holds octets, which need not be text, so `to_str` returns `None` for one that is
@@ -48,4 +48,5 @@ occurrence: the octets of its value, which can be empty (`--name=`), or no value
 `CommandLine` holds the tokens given to the running process, without the one that names the
 program, and exists only where the operating system passes them as octets, which is on Unix.
 Where `cfg(unix)` is false, as on Windows, it does not exist: build the tokens as octets
-yourself, in whatever form your platform gives them, and call `parse`.
+yourself, such as the UTF-8 octets of each token, and call `parse`. UTF-16 octets, which is
+how Windows holds a token, fail with `Error::ActionNotAName`.

@@ -20,9 +20,9 @@ use crate::{Error, Parse};
 pub struct CommandLine(Vec<Vec<u8>>);
 
 impl CommandLine {
-    /// Takes the arguments of this process, as [`std::env::args_os`] gives them, and drops the
-    /// first, which names the program. A process started with no arguments, not even that one,
-    /// has a command line with no tokens.
+    /// Takes the tokens of this process, as [`std::env::args_os`] gives them, and drops the
+    /// first, which names the program. A process for which `args_os` gives nothing, not even
+    /// that one, has a command line with no tokens.
     pub fn from_env() -> Self {
         Self(env::args_os().skip(1).map(OsStringExt::into_vec).collect())
     }

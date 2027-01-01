@@ -1,7 +1,7 @@
 use std::fmt;
 
-/// Why a command line has no Parse: the rule of section 3.2 of the Specification it broke and
-/// at which token.
+/// Why a command line has no Parse: the rule of section 3.2 of the Specification it broke and,
+/// unless [`NoAction`](Self::NoAction), at which token.
 ///
 /// When it broke several rules, this is the first in the order of that section's steps, and
 /// within one step the one at the lowest index. An index counts from 0 in the tokens given to
