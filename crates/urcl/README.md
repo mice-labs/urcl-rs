@@ -44,7 +44,7 @@ assert_eq!(urcl.action().as_str(), "list");
 let format = urcl.flag("format").expect("the command line gives `--format`");
 assert!(matches!(format.occurrences(), [Some(value)] if value.to_str() == Ok("json")));
 let unread = urcl.flag("unread").expect("the command line gives `--unread`");
-assert!(matches!(unread.occurrences(), [None]));
+assert_eq!(unread.occurrences(), [None]);
 
 let not_conforming = CommandLine::new("snailbox", ["--unread", "inbox"]);
 assert_eq!(not_conforming.parse().unwrap_err(), Error::NoAction);
@@ -64,6 +64,11 @@ Every Flag name appears once in `flags`, with each occurrence in order: a value,
 be empty (`--name=`), or no value (`--name`). `occurrences` gives them all, and `values`
 only the values. The names are in order of first appearance, but the order of Flags with
 different names means nothing. That is why a `Urcl` has no equality.
+
+Two programs, Paths, Segments, Actions, Flags or Flag values can be compared with `==`,
+which compares their octets as given. Two Flags are equal when they have the same name and
+equal occurrences in the same order, so `--name` is not equal to `--name=`. Whether two
+programs are equal does not settle whether they are the same CLI.
 
 ## The process's own command line, on Unix only
 

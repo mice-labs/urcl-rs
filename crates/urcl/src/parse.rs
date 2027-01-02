@@ -97,14 +97,21 @@ impl<'a> FullPath<'a> {
 
 /// The token that names the program of a command line. It can be any token: empty, starting
 /// with `-`, or not UTF-8.
-#[derive(Debug, Clone, Copy)]
+///
+/// Two programs are equal when their octets, as given, are. That does not settle whether they
+/// are the same CLI: unequal ones can be, as `snailbox` and `./snailbox` can, and equal ones
+/// need not be, as when `snailbox` is found in different places on two machines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Program<'a>(&'a [u8]);
 
 impl_octets_and_text!(Program, "program");
 
 /// The Segments of a command line, which together name a Resource of the CLI the command line
 /// is given to. A [`FullPath`] also holds the program.
-#[derive(Debug, Clone)]
+///
+/// Two Paths are equal when they have equal Segments in the same order. A Path does not say
+/// which CLI it belongs to, so equal Paths given to different CLIs name different Resources.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Path<'a>(Vec<Segment<'a>>);
 
 impl<'a> Path<'a> {
@@ -114,14 +121,16 @@ impl<'a> Path<'a> {
     }
 }
 
-/// One token of a Path: one or more octets, not starting with `-`.
-#[derive(Debug, Clone, Copy)]
+/// One token of a Path: one or more octets, not starting with `-`. Two Segments
+/// are equal when their octets, as given, are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Segment<'a>(&'a [u8]);
 
 impl_octets_and_text!(Segment, "Segment");
 
 /// The word in a command line that says what is done to the Resource its Path names.
-#[derive(Debug, Clone, Copy)]
+/// Two Actions are equal when their octets, as given, are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Action<'a>(&'a str);
 
 impl<'a> Action<'a> {
@@ -132,7 +141,10 @@ impl<'a> Action<'a> {
 }
 
 /// Every occurrence of one Flag name in a command line.
-#[derive(Debug, Clone)]
+///
+/// Two Flags are equal when they have the same name and equal occurrences in the same order.
+/// No value (`--name`) is not equal to an empty value (`--name=`).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Flag<'a> {
     name: &'a str,
     occurrences: Vec<Option<FlagValue<'a>>>,
@@ -158,7 +170,8 @@ impl<'a> Flag<'a> {
 }
 
 /// What one occurrence of a Flag has after its first `=`: zero or more octets of any kind.
-#[derive(Debug, Clone, Copy)]
+/// Two values are equal when their octets, as given, are, whatever Flags they belong to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FlagValue<'a>(&'a [u8]);
 
 impl_octets_and_text!(FlagValue, "value");
