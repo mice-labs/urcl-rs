@@ -1,51 +1,62 @@
 # urcl
 
-Finds the Parse of a URCL command line: its Path, its Action and its Flags.
+Parses a command line into a URCL: its program, its Path, its Action and its Flags.
 
 URCL (Uniform Resource Command Line) is an open convention for how a command line names a
 Resource and the Action taken on it. This crate implements section 3 of the Specification,
 as it stands at commit `f6cfe5b6796423162088e428af7c2fbf7d510a5ab38c4ec84369b2cb8a8d72a6`
 of [mice-labs/urcl](https://github.com/mice-labs/urcl). A later commit may differ. The terms
-here, such as Segment and Flag, are those of that commit's `GLOSSARY.md`.
+here, such as Segment and Flag, are those of that commit's `GLOSSARY.md`, except for three:
+
+- a **command line** is a program and its Arguments;
+- its **Arguments** are the tokens after the one that names the program;
+- **a URCL** is a command line that conforms.
 
 The crate for OpenURCL will share this repository.
 
 ## Usage
 
-`parse` takes the tokens of a command line as octets, without the token that names the
-program. It returns a `Parse` that borrows from them, or the one `Error` that says which
+`CommandLine::new` takes a program and its Arguments as octets, and owns them. `parse` then
+returns a `Urcl` that borrows from the `CommandLine`, or the one `Error` that says which
 rule of section 3.2 of the Specification the command line breaks and, except when it has no
-Action, at which token.
+Action, at which token. That index counts the Arguments from 0, and not the program.
 
 ```rust
-let tokens: [&[u8]; 5] = [b"inbox", b"bob", b"list", b"--format=json", b"--unread"];
-let parse = urcl::parse(&tokens).expect("the tokens are a conforming command line");
+use urcl::{CommandLine, Error};
 
-let segments: Option<Vec<&str>> = parse
+let arguments = ["inbox", "bob", "list", "--format=json", "--unread"];
+let command_line = CommandLine::new("snailbox", arguments);
+let urcl = command_line.parse().expect("the command line conforms");
+
+assert_eq!(urcl.program().as_bytes(), b"snailbox");
+let segments: Option<Vec<&str>> = urcl
     .path()
     .segments()
     .iter()
     .map(|segment| segment.to_str())
     .collect();
 assert_eq!(segments, Some(vec!["inbox", "bob"]));
-assert_eq!(parse.action().as_str(), "list");
+assert_eq!(urcl.action().as_str(), "list");
 
-let format = parse.flag("format").expect("the command line gives `--format`");
+let format = urcl.flag("format").expect("the command line gives `--format`");
 assert_eq!(format.occurrences(), [Some(&b"json"[..])]);
-let unread = parse.flag("unread").expect("the command line gives `--unread`");
+let unread = urcl.flag("unread").expect("the command line gives `--unread`");
 assert_eq!(unread.occurrences(), [None]);
 
-let not_conforming = urcl::parse(&[b"--unread".as_slice(), b"inbox"]);
-assert_eq!(not_conforming, Err(urcl::Error::NoAction));
+let not_conforming = CommandLine::new("snailbox", ["--unread", "inbox"]);
+assert_eq!(not_conforming.parse().unwrap_err(), Error::NoAction);
 ```
 
-A Segment holds octets, which need not be text, so `to_str` returns `None` for one that is
-not UTF-8. Every Flag name appears once in `flags`, in order of first appearance, with each
-occurrence: the octets of its value, which can be empty (`--name=`), or no value (`--name`).
+The program can be any token, and is given as its octets. A Segment holds octets too, which
+need not be text, so `to_str` returns `None` for one that is not UTF-8. Every Flag name
+appears once in `flags`, with each occurrence in order: the octets of its value, which can
+be empty (`--name=`), or no value (`--name`). The names are in order of first appearance,
+but the order of Flags with different names means nothing. That is why a `Urcl` has no
+equality.
 
-## `CommandLine`, on Unix only
+## The process's own command line, on Unix only
 
-`CommandLine` holds the tokens given to the running process, without the one that names the
-program, and exists only where the operating system passes them as octets, which is on Unix.
-Where `cfg(unix)` is false, as on Windows, it does not exist: build the tokens as octets
-yourself, as the UTF-8 octets of each token, and call `parse`.
+`CommandLine::from_env` takes the command line of the running process, its program included.
+It exists only where the operating system passes tokens as octets, which is on Unix. Where
+`cfg(unix)` is false, as on Windows, give the tokens to `CommandLine::new` yourself, as the
+UTF-8 octets of each.

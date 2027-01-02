@@ -1,20 +1,30 @@
 use std::collections::HashMap;
 use std::str;
 
-use crate::Error;
+use crate::{CommandLine, Error};
 
-/// What a conforming command line breaks down into: its Path, its Action and its Flags.
+/// A URCL, which is a command line that conforms: its program, its Path, its Action and its
+/// Flags.
 ///
-/// It borrows the octets of the tokens it was found from, with no decoding and no
+/// It borrows the octets of the [`CommandLine`] it was found from, with no decoding and no
 /// normalisation.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Parse<'a> {
+///
+/// It has no equality: two URCLs that differ only in the order of Flags with different names
+/// mean the same, and a comparison of what they hold would tell them apart.
+#[derive(Debug, Clone)]
+pub struct Urcl<'a> {
+    program: Program<'a>,
     path: Path<'a>,
     action: Action<'a>,
     flags: Vec<Flag<'a>>,
 }
 
-impl<'a> Parse<'a> {
+impl<'a> Urcl<'a> {
+    /// The program.
+    pub fn program(&self) -> Program<'a> {
+        self.program
+    }
+
     /// The Path, which is empty when the command line names the CLI itself.
     pub fn path(&self) -> &Path<'a> {
         &self.path
@@ -25,7 +35,8 @@ impl<'a> Parse<'a> {
         self.action
     }
 
-    /// The Flags, one for each name, in order of first appearance.
+    /// The Flags, one for each name, in order of first appearance. The order of Flags with
+    /// different names means nothing; the order of the occurrences of one name does.
     pub fn flags(&self) -> &[Flag<'a>] {
         &self.flags
     }
@@ -37,8 +48,20 @@ impl<'a> Parse<'a> {
     }
 }
 
+/// The token that names the program of a command line. It can be any token: empty, starting
+/// with `-`, or not UTF-8.
+#[derive(Debug, Clone, Copy)]
+pub struct Program<'a>(&'a [u8]);
+
+impl<'a> Program<'a> {
+    /// The octets of the program, as given.
+    pub fn as_bytes(&self) -> &'a [u8] {
+        self.0
+    }
+}
+
 /// The Segments of a command line, which together name a Resource.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Path<'a>(Vec<Segment<'a>>);
 
 impl<'a> Path<'a> {
@@ -49,7 +72,7 @@ impl<'a> Path<'a> {
 }
 
 /// One token of a Path: one or more octets, not starting with `-`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct Segment<'a>(&'a [u8]);
 
 impl<'a> Segment<'a> {
@@ -65,7 +88,7 @@ impl<'a> Segment<'a> {
 }
 
 /// The word in a command line that says what is done to the Resource its Path names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct Action<'a>(&'a str);
 
 impl<'a> Action<'a> {
@@ -76,7 +99,7 @@ impl<'a> Action<'a> {
 }
 
 /// Every occurrence of one Flag name in a command line.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Flag<'a> {
     name: &'a str,
     occurrences: Vec<Option<&'a [u8]>>,
@@ -95,40 +118,44 @@ impl<'a> Flag<'a> {
     }
 }
 
-/// Finds the Parse of a command line, given its tokens without the one that names the program.
-///
-/// # Errors
-///
-/// A command line that does not conform has no Parse, and gives the one [`Error`] that says why.
-pub fn parse<'a>(tokens: &[&'a [u8]]) -> Result<Parse<'a>, Error> {
-    let positional_count = tokens
-        .iter()
-        .take_while(|token| !token.starts_with(b"-"))
-        .count();
-    let (positional, rest) = tokens.split_at(positional_count);
+impl CommandLine {
+    /// Reads this command line as a URCL, which it is when it conforms.
+    ///
+    /// # Errors
+    ///
+    /// A command line that does not conform gives the one [`Error`] that says why.
+    pub fn parse(&self) -> Result<Urcl<'_>, Error> {
+        let positional_count = self
+            .arguments
+            .iter()
+            .take_while(|token| !token.starts_with(b"-"))
+            .count();
+        let (positional, rest) = self.arguments.split_at(positional_count);
 
-    let (last, before) = positional.split_last().ok_or(Error::NoAction)?;
-    let action = as_name(last).ok_or(Error::ActionNotAName {
-        index: before.len(),
-    })?;
-    if let Some(index) = before.iter().position(|token| token.is_empty()) {
-        return Err(Error::EmptySegment { index });
-    }
-    let occurrences = rest
-        .iter()
-        .enumerate()
-        .map(|(offset, token)| {
-            flag_occurrence(token).ok_or(Error::NotAFlag {
-                index: positional_count + offset,
+        let (last, before) = positional.split_last().ok_or(Error::NoAction)?;
+        let action = as_name(last).ok_or(Error::ActionNotAName {
+            index: before.len(),
+        })?;
+        if let Some(index) = before.iter().position(Vec::is_empty) {
+            return Err(Error::EmptySegment { index });
+        }
+        let occurrences = rest
+            .iter()
+            .enumerate()
+            .map(|(offset, token)| {
+                flag_occurrence(token).ok_or(Error::NotAFlag {
+                    index: positional_count + offset,
+                })
             })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
 
-    Ok(Parse {
-        path: Path(before.iter().map(|&token| Segment(token)).collect()),
-        action: Action(action),
-        flags: group_by_name(occurrences),
-    })
+        Ok(Urcl {
+            program: Program(&self.program),
+            path: Path(before.iter().map(|token| Segment(token)).collect()),
+            action: Action(action),
+            flags: group_by_name(occurrences),
+        })
+    }
 }
 
 fn as_name(octets: &[u8]) -> Option<&str> {

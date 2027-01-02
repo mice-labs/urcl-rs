@@ -1,40 +1,60 @@
-//! Tests of `urcl::parse`: tokens in, a Parse or an Error out.
+//! Tests of `urcl::CommandLine::parse`: a program and Arguments in, a Urcl or an Error out.
 //!
 //! They cover every row of the two tables in section 3.4 of the Specification, the edge cases
-//! of its section 3.1, and which Error is given when a command line breaks several rules.
+//! of its section 3.1, a program that is any token, and which Error is given when a command
+//! line breaks several rules.
 
 use std::str;
 
-use urcl::{Error, Parse, parse};
+use urcl::{CommandLine, Error, Urcl};
 
-/// The tokens of a command line as section 3.4 writes it: split at each space.
-fn split_at_spaces(command_line: &str) -> Vec<&[u8]> {
-    command_line.split(' ').map(str::as_bytes).collect()
+/// Arguments as section 3.4 writes them: split at each space.
+fn split_at_spaces(arguments: &str) -> Vec<&[u8]> {
+    arguments.split(' ').map(str::as_bytes).collect()
 }
 
-fn path_octets<'a>(found: &Parse<'a>) -> Vec<&'a [u8]> {
-    found
-        .path()
+fn snailbox(arguments: &[&[u8]]) -> CommandLine {
+    CommandLine::new("snailbox", arguments.iter().copied())
+}
+
+fn path_octets<'a>(urcl: &Urcl<'a>) -> Vec<&'a [u8]> {
+    urcl.path()
         .segments()
         .iter()
         .map(|segment| segment.as_bytes())
         .collect()
 }
 
-#[track_caller]
-fn assert_path_and_action(command_line: &str, path: &[&str], action: &str) {
-    let found = parse(&split_at_spaces(command_line)).unwrap();
+#[test]
+fn a_urcl_gives_its_program_as_the_token_given_whatever_that_token_is() {
+    let programs: [&[u8]; 6] = [b"snailbox", b"./Snail box", b"", b"-v", b"--all=x", b"\xff"];
+    for program in programs {
+        let command_line = CommandLine::new(program, ["inbox", "list", "--all"]);
+        let urcl = command_line.parse().unwrap();
 
-    let expected_path: Vec<&[u8]> = path.iter().map(|segment| segment.as_bytes()).collect();
-    assert_eq!(path_octets(&found), expected_path);
-    assert_eq!(found.action().as_str(), action);
+        assert_eq!(urcl.program().as_bytes(), program);
+        assert_eq!(path_octets(&urcl), [b"inbox"]);
+        assert_eq!(urcl.action().as_str(), "list");
+        assert_eq!(urcl.flags().len(), 1);
+    }
 }
 
 #[track_caller]
-fn assert_flags(command_line: &str, expected: &[(&str, &[Option<&str>])]) {
-    let found = parse(&split_at_spaces(command_line)).unwrap();
+fn assert_path_and_action(arguments: &str, path: &[&str], action: &str) {
+    let command_line = snailbox(&split_at_spaces(arguments));
+    let urcl = command_line.parse().unwrap();
 
-    let flags: Vec<(&str, Vec<Option<&str>>)> = found
+    let expected_path: Vec<&[u8]> = path.iter().map(|segment| segment.as_bytes()).collect();
+    assert_eq!(path_octets(&urcl), expected_path);
+    assert_eq!(urcl.action().as_str(), action);
+}
+
+#[track_caller]
+fn assert_flags(arguments: &str, expected: &[(&str, &[Option<&str>])]) {
+    let command_line = snailbox(&split_at_spaces(arguments));
+    let urcl = command_line.parse().unwrap();
+
+    let flags: Vec<(&str, Vec<Option<&str>>)> = urcl
         .flags()
         .iter()
         .map(|flag| {
@@ -51,14 +71,9 @@ fn assert_flags(command_line: &str, expected: &[(&str, &[Option<&str>])]) {
 }
 
 #[track_caller]
-fn assert_parse(
-    command_line: &str,
-    path: &[&str],
-    action: &str,
-    flags: &[(&str, &[Option<&str>])],
-) {
-    assert_path_and_action(command_line, path, action);
-    assert_flags(command_line, flags);
+fn assert_parse(arguments: &str, path: &[&str], action: &str, flags: &[(&str, &[Option<&str>])]) {
+    assert_path_and_action(arguments, path, action);
+    assert_flags(arguments, flags);
 }
 
 #[test]
@@ -136,36 +151,37 @@ fn a_value_is_everything_after_the_first_equals_sign() {
 
 #[test]
 fn a_value_that_is_not_utf8_is_given_as_its_octets() {
-    let tokens: [&[u8]; 2] = [b"list", b"--x=\xff"];
-    let found = parse(&tokens).unwrap();
+    let command_line = snailbox(&[b"list", b"--x=\xff"]);
+    let urcl = command_line.parse().unwrap();
 
-    let occurrences = found.flag("x").unwrap().occurrences();
+    let occurrences = urcl.flag("x").unwrap().occurrences();
     assert_eq!(occurrences, [Some(b"\xff".as_slice())]);
 }
 
 #[test]
 fn a_flag_is_looked_up_by_its_exact_name() {
-    let found = parse(&split_at_spaces("list --to=bob --urgent")).unwrap();
+    let command_line = snailbox(&split_at_spaces("list --to=bob --urgent"));
+    let urcl = command_line.parse().unwrap();
 
-    assert_eq!(found.flag("urgent").unwrap().name(), "urgent");
-    assert_eq!(found.flag("t"), None);
-    assert_eq!(found.flag("--to"), None);
+    assert_eq!(urcl.flag("urgent").unwrap().name(), "urgent");
+    assert!(urcl.flag("t").is_none());
+    assert!(urcl.flag("--to").is_none());
 }
 
 #[test]
 fn a_segment_gives_its_text_only_when_it_is_utf8() {
-    let tokens: [&[u8]; 3] = ["é".as_bytes(), b"\xff", b"show"];
-    let found = parse(&tokens).unwrap();
+    let command_line = snailbox(&["é".as_bytes(), b"\xff", b"show"]);
+    let urcl = command_line.parse().unwrap();
 
-    let segments = found.path().segments();
+    let segments = urcl.path().segments();
     assert_eq!(segments[0].to_str(), Some("é"));
     assert_eq!(segments[1].to_str(), None);
     assert_eq!(segments[1].as_bytes(), b"\xff");
 }
 
 #[track_caller]
-fn assert_error(tokens: &[&[u8]], expected: Error) {
-    assert_eq!(parse(tokens), Err(expected));
+fn assert_error(arguments: &[&[u8]], expected: Error) {
+    assert_eq!(snailbox(arguments).parse().unwrap_err(), expected);
 }
 
 #[test]
@@ -259,12 +275,26 @@ fn the_lowest_token_index_wins_within_one_step() {
 }
 
 #[test]
-fn a_parse_outlives_the_list_of_tokens_it_was_found_from() {
-    let command_line = String::from("inbox show");
-    let found = {
-        let tokens = split_at_spaces(&command_line);
-        parse(&tokens).unwrap()
+fn a_command_line_outlives_the_tokens_it_was_made_from() {
+    let command_line = {
+        let program = String::from("snailbox");
+        let arguments = String::from("inbox show");
+        CommandLine::new(program.as_bytes(), split_at_spaces(&arguments))
+    };
+    let urcl = command_line.parse().unwrap();
+
+    assert_eq!(urcl.program().as_bytes(), b"snailbox");
+    assert_eq!(path_octets(&urcl), [b"inbox"]);
+}
+
+#[test]
+fn what_a_urcl_gives_outlives_it_and_borrows_from_the_command_line() {
+    let command_line = snailbox(&split_at_spaces("inbox show"));
+    let (program, path) = {
+        let urcl = command_line.parse().unwrap();
+        (urcl.program(), path_octets(&urcl))
     };
 
-    assert_eq!(path_octets(&found), [b"inbox"]);
+    assert_eq!(program.as_bytes(), b"snailbox");
+    assert_eq!(path, [b"inbox"]);
 }

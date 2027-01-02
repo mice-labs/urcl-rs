@@ -1,41 +1,48 @@
-use std::env;
-use std::os::unix::ffi::OsStringExt;
+#[cfg(unix)]
+use std::{env, os::unix::ffi::OsStringExt};
 
-use crate::{Error, Parse};
-
-/// The tokens given to this process, without the one that names the program.
+/// A program and its Arguments, the tokens after the one that names the program.
 ///
-/// It owns their octets, so that a [`Parse`] can borrow from them. It exists only on Unix
-/// (`cfg(unix)`), where the operating system passes tokens as octets. Elsewhere, such as on
-/// Windows, build the tokens as octets yourself, as the UTF-8 octets of each token, and call
-/// [`parse`](crate::parse()).
+/// It owns their octets, and need not conform: [`parse`](Self::parse) finds whether it does.
 ///
-/// ```
-/// let command_line = urcl::CommandLine::from_env();
-/// match command_line.parse() {
-///     Ok(parse) => println!("Action: {}", parse.action().as_str()),
-///     Err(error) => eprintln!("{error}"),
-/// }
-/// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommandLine(Vec<Vec<u8>>);
+/// It has no equality, for the reason [`Urcl`](crate::Urcl) has none.
+#[derive(Debug)]
+pub struct CommandLine {
+    pub(crate) program: Vec<u8>,
+    pub(crate) arguments: Vec<Vec<u8>>,
+}
 
 impl CommandLine {
-    /// Takes the tokens of this process, as [`std::env::args_os`] gives them, and drops the
-    /// first, which names the program. A process for which `args_os` gives nothing, not even
-    /// that one, has a command line with no tokens.
-    pub fn from_env() -> Self {
-        Self(env::args_os().skip(1).map(OsStringExt::into_vec).collect())
+    /// Makes a command line from the octets of a program and of each of its Arguments. Any
+    /// token will do as the program. A `&str` or a `String` stands for its UTF-8 octets.
+    pub fn new(
+        program: impl Into<Vec<u8>>,
+        arguments: impl IntoIterator<Item = impl Into<Vec<u8>>>,
+    ) -> Self {
+        Self {
+            program: program.into(),
+            arguments: arguments.into_iter().map(Into::into).collect(),
+        }
     }
 
-    /// Finds the Parse of this command line, as [`parse`](crate::parse()) does.
+    /// Takes the command line of this process, as [`std::env::args_os`] gives it. A process for
+    /// which `args_os` gives nothing, not even a program, has an empty program and no Arguments.
     ///
-    /// # Errors
+    /// It exists only on Unix (`cfg(unix)`), where the operating system passes tokens as octets.
+    /// Elsewhere, such as on Windows, give the tokens to [`new`](Self::new) yourself, as the
+    /// UTF-8 octets of each.
     ///
-    /// A command line that does not conform has no Parse, and gives the one [`Error`] that says
-    /// why. A token index in it does not count the token that names the program.
-    pub fn parse(&self) -> Result<Parse<'_>, Error> {
-        let tokens: Vec<&[u8]> = self.0.iter().map(Vec::as_slice).collect();
-        crate::parse(&tokens)
+    /// ```
+    /// let command_line = urcl::CommandLine::from_env();
+    /// match command_line.parse() {
+    ///     Ok(urcl) => println!("Action: {}", urcl.action().as_str()),
+    ///     Err(error) => eprintln!("{error}"),
+    /// }
+    /// ```
+    #[cfg(unix)]
+    pub fn from_env() -> Self {
+        let mut tokens = env::args_os().map(OsStringExt::into_vec);
+        let program = tokens.next().unwrap_or_default();
+        Self::new(program, tokens)
     }
 }
