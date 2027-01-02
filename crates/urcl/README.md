@@ -6,11 +6,11 @@ URCL (Uniform Resource Command Line) is an open convention for how a command lin
 Resource and the Action taken on it. This crate implements section 3 of the Specification,
 as it stands at commit `f6cfe5b6796423162088e428af7c2fbf7d510a5ab38c4ec84369b2cb8a8d72a6`
 of [mice-labs/urcl](https://github.com/mice-labs/urcl). A later commit may differ. The terms
-here, such as Segment and Flag, are those of that commit's `GLOSSARY.md`, except for three:
-
-- a **command line** is a program and its Arguments;
-- its **Arguments** are the tokens after the one that names the program;
-- **a URCL** is a command line that conforms.
+here, such as Segment and Flag, are those of that commit's `GLOSSARY.md`, except for command
+line, program, Arguments and a URCL, which
+[this repository's glossary](https://github.com/mice-labs/urcl-rs/blob/main/GLOSSARY.md)
+defines. In the command line `snailbox inbox bob list --unread`, for example, the program is
+`snailbox` and the Arguments are the four tokens after it. It conforms, so it is a URCL.
 
 The crate for OpenURCL will share this repository.
 

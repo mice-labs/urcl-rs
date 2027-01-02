@@ -5,7 +5,8 @@ use std::{env, os::unix::ffi::OsStringExt};
 ///
 /// It owns their octets, and need not conform: [`parse`](Self::parse) finds whether it does.
 ///
-/// It has no equality, for the reason [`Urcl`](crate::Urcl) has none.
+/// It has no equality: two command lines that conform and differ only in the order of Flags with
+/// different names mean the same, and a comparison of their tokens would tell them apart.
 #[derive(Debug)]
 pub struct CommandLine {
     pub(crate) program: Vec<u8>,
