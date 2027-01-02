@@ -131,7 +131,7 @@ impl<'a> Flag<'a> {
     }
 }
 
-/// What one occurrence of a Flag has after its first `=`: any octets, or none at all.
+/// What one occurrence of a Flag has after its first `=`: zero or more octets of any kind.
 #[derive(Debug, Clone, Copy)]
 pub struct FlagValue<'a>(&'a [u8]);
 
