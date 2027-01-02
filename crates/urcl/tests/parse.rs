@@ -2,10 +2,12 @@
 //!
 //! They cover every row of the two tables in section 3.4 of the Specification and of the table
 //! in its section 3.5, the edge cases of its section 3.1, a program that is any token, the text
-//! of a program, a Segment and a Flag value, and which Error is given when a command line
-//! breaks several rules.
+//! of a program, a Segment and a Flag value, which programs, Paths, Segments, Actions, Flags and
+//! Flag values are equal, and which Error is given when a command line breaks several rules.
 
-use urcl::{CommandLine, Error, FlagValue, Path};
+use std::fmt::Debug;
+
+use urcl::{CommandLine, Error, Flag, FlagValue, Path};
 
 /// Arguments as sections 3.4 and 3.5 write them: split at each space.
 fn split_at_spaces(arguments: &str) -> Vec<&[u8]> {
@@ -233,6 +235,126 @@ fn a_segment_gives_its_text_or_an_error_when_it_is_not_utf8() {
     assert_eq!(segments[0].to_str(), Ok("é"));
     assert_eq!(segments[1].to_str().unwrap_err().valid_up_to(), 1);
     assert_eq!(segments[1].as_bytes(), b"a\xff");
+}
+
+#[track_caller]
+fn assert_equals_only_same<T: Eq + Debug>(given: &T, same: &T, different: &[T]) {
+    assert_eq!(given, same);
+    for other in different {
+        assert_ne!(given, other);
+    }
+}
+
+#[test]
+fn programs_are_equal_when_their_octets_are() {
+    let programs: [&[u8]; 5] = [b"a\xff", b"a\xff", b"a\xfe", b"A\xff", b"./a\xff"];
+    let command_lines = programs.map(|program| CommandLine::new(program, ["list"]));
+    let [given, same, different @ ..] = command_lines
+        .each_ref()
+        .map(|command_line| command_line.parse().unwrap().program());
+
+    assert_equals_only_same(&given, &same, &different);
+}
+
+#[test]
+fn segments_are_equal_when_their_octets_are() {
+    let command_line = snailbox(&[b"a\xff", b"a\xff", b"a\xfe", b"A\xff", b"a", b"show"]);
+    let urcl = command_line.parse().unwrap();
+    let [given, same, different @ ..] = urcl.path().segments() else {
+        panic!("the Path has fewer than two Segments");
+    };
+
+    assert_equals_only_same(given, same, different);
+}
+
+#[test]
+fn actions_are_equal_when_their_octets_are() {
+    let command_lines =
+        ["list", "list", "lists", "show"].map(|action| CommandLine::new("snailbox", [action]));
+    let [given, same, different @ ..] = command_lines
+        .each_ref()
+        .map(|command_line| command_line.parse().unwrap().action());
+
+    assert_equals_only_same(&given, &same, &different);
+}
+
+#[test]
+fn flag_values_are_equal_when_their_octets_are_whatever_their_flag() {
+    let command_line = snailbox(&[
+        b"list",
+        b"--x=a\xff",
+        b"--y=a\xff",
+        b"--y=a\xfe",
+        b"--y=A\xff",
+        b"--y=",
+    ]);
+    let urcl = command_line.parse().unwrap();
+    let given = urcl.flag("x").unwrap().values().next().unwrap();
+    let values: Vec<FlagValue> = urcl.flag("y").unwrap().values().collect();
+
+    assert_equals_only_same(&given, &values[0], &values[1..]);
+}
+
+#[test]
+fn paths_are_equal_when_their_segments_are_in_order() {
+    let command_lines = [
+        "inbox bob show",
+        "inbox bob list --all",
+        "bob inbox show",
+        "inbox show",
+        "inbox bob message show",
+        "inbox Bob show",
+        "show",
+    ]
+    .map(|arguments| snailbox(&split_at_spaces(arguments)));
+    let [given, same, different @ ..] = command_lines
+        .each_ref()
+        .map(|command_line| command_line.parse().unwrap().path().clone());
+
+    assert_equals_only_same(&given, &same, &different);
+}
+
+#[track_caller]
+fn assert_flag_x_equals_only_same(given: &str, same: &str, different: &[&str]) {
+    let command_lines: Vec<CommandLine> = [given, same]
+        .iter()
+        .chain(different)
+        .map(|arguments| snailbox(&split_at_spaces(arguments)))
+        .collect();
+    let flags: Vec<Flag> = command_lines
+        .iter()
+        .map(|command_line| command_line.parse().unwrap().flag("x").unwrap().clone())
+        .collect();
+
+    assert_equals_only_same(&flags[0], &flags[1], &flags[2..]);
+}
+
+#[test]
+fn flags_are_equal_when_their_occurrences_are_in_order() {
+    assert_flag_x_equals_only_same(
+        "list --x=a --x --x=b",
+        "show --x=a --y --x --x=b",
+        &[
+            "list --x=b --x --x=a",
+            "list --x=a --x=b",
+            "list --x=a --x= --x=b",
+            "list --x=a --x --x=B",
+        ],
+    );
+}
+
+#[test]
+fn a_flag_with_no_value_is_not_equal_to_one_with_an_empty_value() {
+    assert_flag_x_equals_only_same("list --x", "list --x", &["list --x="]);
+    assert_flag_x_equals_only_same("list --x=", "list --x=", &["list --x"]);
+}
+
+#[test]
+fn flags_with_different_names_are_not_equal() {
+    let command_line = snailbox(&split_at_spaces("list --x=a --y=a"));
+    let urcl = command_line.parse().unwrap();
+
+    assert_ne!(urcl.flag("x"), urcl.flag("y"));
 }
 
 #[track_caller]
