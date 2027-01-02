@@ -65,10 +65,11 @@ be empty (`--name=`), or no value (`--name`). `occurrences` gives them all, and 
 only the values. The names are in order of first appearance, but the order of Flags with
 different names means nothing. That is why a `Urcl` has no equality.
 
-Two programs, Paths, Segments, Actions, Flags or Flag values can be compared with `==`,
-which compares their octets as given. Two Flags are equal when they have the same name and
-equal occurrences in the same order, so `--name` is not equal to `--name=`. Whether two
-programs are equal does not settle whether they are the same CLI.
+Two programs, Paths, Segments, Actions, Flags or Flag values can be compared with `==`. Two
+programs, Segments, Actions or Flag values are equal when their octets, as given, are. Two
+Paths are equal when they have equal Segments in the same order. Two Flags are equal when
+they have the same name and equal occurrences in the same order, so `--name` is not equal to
+`--name=`. Whether two programs are equal does not settle whether they are the same CLI.
 
 ## The process's own command line, on Unix only
 

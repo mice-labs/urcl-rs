@@ -238,7 +238,7 @@ fn a_segment_gives_its_text_or_an_error_when_it_is_not_utf8() {
 }
 
 #[track_caller]
-fn assert_compares<T: Eq + Debug>(given: &T, same: &T, different: &[T]) {
+fn assert_equals_only_same<T: Eq + Debug>(given: &T, same: &T, different: &[T]) {
     assert_eq!(given, same);
     for other in different {
         assert_ne!(given, other);
@@ -253,7 +253,7 @@ fn programs_are_equal_when_their_octets_are() {
         .each_ref()
         .map(|command_line| command_line.parse().unwrap().program());
 
-    assert_compares(&given, &same, &different);
+    assert_equals_only_same(&given, &same, &different);
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn segments_are_equal_when_their_octets_are() {
         panic!("the Path has fewer than two Segments");
     };
 
-    assert_compares(given, same, different);
+    assert_equals_only_same(given, same, different);
 }
 
 #[test]
@@ -275,7 +275,7 @@ fn actions_are_equal_when_their_octets_are() {
         .each_ref()
         .map(|command_line| command_line.parse().unwrap().action());
 
-    assert_compares(&given, &same, &different);
+    assert_equals_only_same(&given, &same, &different);
 }
 
 #[test]
@@ -292,7 +292,7 @@ fn flag_values_are_equal_when_their_octets_are_whatever_their_flag() {
     let given = urcl.flag("x").unwrap().values().next().unwrap();
     let values: Vec<FlagValue> = urcl.flag("y").unwrap().values().collect();
 
-    assert_compares(&given, &values[0], &values[1..]);
+    assert_equals_only_same(&given, &values[0], &values[1..]);
 }
 
 #[test]
@@ -311,11 +311,11 @@ fn paths_are_equal_when_their_segments_are_in_order() {
         .each_ref()
         .map(|command_line| command_line.parse().unwrap().path().clone());
 
-    assert_compares(&given, &same, &different);
+    assert_equals_only_same(&given, &same, &different);
 }
 
 #[track_caller]
-fn assert_flag_x_compares(given: &str, same: &str, different: &[&str]) {
+fn assert_flag_x_equals_only_same(given: &str, same: &str, different: &[&str]) {
     let command_lines: Vec<CommandLine> = [given, same]
         .iter()
         .chain(different)
@@ -326,12 +326,12 @@ fn assert_flag_x_compares(given: &str, same: &str, different: &[&str]) {
         .map(|command_line| command_line.parse().unwrap().flag("x").unwrap().clone())
         .collect();
 
-    assert_compares(&flags[0], &flags[1], &flags[2..]);
+    assert_equals_only_same(&flags[0], &flags[1], &flags[2..]);
 }
 
 #[test]
 fn flags_are_equal_when_their_occurrences_are_in_order() {
-    assert_flag_x_compares(
+    assert_flag_x_equals_only_same(
         "list --x=a --x --x=b",
         "show --x=a --y --x --x=b",
         &[
@@ -345,8 +345,8 @@ fn flags_are_equal_when_their_occurrences_are_in_order() {
 
 #[test]
 fn a_flag_with_no_value_is_not_equal_to_one_with_an_empty_value() {
-    assert_flag_x_compares("list --x", "list --x", &["list --x="]);
-    assert_flag_x_compares("list --x=", "list --x=", &["list --x"]);
+    assert_flag_x_equals_only_same("list --x", "list --x", &["list --x="]);
+    assert_flag_x_equals_only_same("list --x=", "list --x=", &["list --x"]);
 }
 
 #[test]
