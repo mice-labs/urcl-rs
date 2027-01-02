@@ -1,0 +1,14 @@
+[package]
+name = "urcl"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+description = "Parse a command line into a URCL: its program, Path, Action and Flags."
+repository = "https://github.com/mice-labs/urcl-rs"
+readme = "README.md"
+keywords = ["urcl", "cli", "command-line", "parser"]
+categories = ["command-line-interface", "parser-implementations"]
+
+[lints]
+workspace = true
