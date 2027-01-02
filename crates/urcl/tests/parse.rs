@@ -177,6 +177,17 @@ fn an_empty_value_is_distinct_from_no_value() {
 }
 
 #[test]
+fn the_values_of_a_flag_leave_out_only_the_occurrences_with_no_value() {
+    let command_line = snailbox(&split_at_spaces("list --x=a --x --x= --x=b --y"));
+    let urcl = command_line.parse().unwrap();
+
+    let values = urcl.flag("x").unwrap().values();
+    let values: Vec<&str> = values.map(|value| value.to_str().unwrap()).collect();
+    assert_eq!(values, ["a", "", "b"]);
+    assert_eq!(urcl.flag("y").unwrap().values().count(), 0);
+}
+
+#[test]
 fn a_value_is_everything_after_the_first_equals_sign() {
     assert_flags("list --x=a=b=", &[("x", &[Some("a=b=")])]);
 }
@@ -186,8 +197,7 @@ fn a_flag_value_gives_its_text_or_an_error_when_it_is_not_utf8() {
     let command_line = snailbox(&[b"list", "--x=é".as_bytes(), b"--x=a\xff"]);
     let urcl = command_line.parse().unwrap();
 
-    let occurrences = urcl.flag("x").unwrap().occurrences();
-    let values: Vec<FlagValue> = occurrences.iter().map(|value| value.unwrap()).collect();
+    let values: Vec<FlagValue> = urcl.flag("x").unwrap().values().collect();
     assert_eq!(values[0].to_str(), Ok("é"));
     assert_eq!(values[1].to_str().unwrap_err().valid_up_to(), 1);
     assert_eq!(values[1].as_bytes(), b"a\xff");

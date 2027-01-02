@@ -61,9 +61,9 @@ Full Paths can name one Resource, as `snailbox inbox bob` and `./snailbox inbox 
 This crate does not say when two programs are the same CLI, so a `FullPath` has no equality.
 
 Every Flag name appears once in `flags`, with each occurrence in order: a value, which can
-be empty (`--name=`), or no value (`--name`). The names are in order of first appearance,
-but the order of Flags with different names means nothing. That is why a `Urcl` has no
-equality.
+be empty (`--name=`), or no value (`--name`). `occurrences` gives them all, and `values`
+only the values. The names are in order of first appearance, but the order of Flags with
+different names means nothing. That is why a `Urcl` has no equality.
 
 ## The process's own command line, on Unix only
 

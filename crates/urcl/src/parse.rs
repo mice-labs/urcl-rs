@@ -149,6 +149,12 @@ impl<'a> Flag<'a> {
     pub fn occurrences(&self) -> &[Option<FlagValue<'a>>] {
         &self.occurrences
     }
+
+    /// The values alone, in order, leaving out each occurrence with no value. It gives nothing
+    /// for a Flag given only as `--name`; an empty value (`--name=`) is still a value.
+    pub fn values(&self) -> impl Iterator<Item = FlagValue<'a>> {
+        self.occurrences.iter().copied().flatten()
+    }
 }
 
 /// What one occurrence of a Flag has after its first `=`: zero or more octets of any kind.
