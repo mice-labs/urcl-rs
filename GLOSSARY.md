@@ -16,7 +16,7 @@ _Avoid_: command, argv, invocation
 
 **Program**:
 The token of a command line that names the program. It can be any token: empty, starting
-with `-`, or not UTF-8.
+with `-`, or not UTF-8. Prose writes it in lowercase, as urcl does; `Program` is its type.
 _Avoid_: argv[0], executable, command name
 
 **Arguments**:
@@ -26,6 +26,7 @@ _Avoid_: argv, args, parameters, command line (for these tokens alone)
 
 **A URCL**:
 A command line that conforms: a program, a Path, an Action and Flags. `Urcl` is its type.
+With the article it is one instance; "URCL" without one is the convention it conforms to.
 _Avoid_: Parse, invocation, call
 
 **Error**:
