@@ -7,7 +7,7 @@ Resource and the Action taken on it. This crate implements section 3 of the Spec
 as it stands at commit `f6cfe5b6796423162088e428af7c2fbf7d510a5ab38c4ec84369b2cb8a8d72a6`
 of [mice-labs/urcl](https://github.com/mice-labs/urcl). A later commit may differ. The terms
 here, such as Segment and Flag, are those of that commit's `GLOSSARY.md`, except for command
-line, program, Arguments and a URCL, which
+line, program, Arguments, a URCL and Flag value, which
 [this repository's glossary](https://github.com/mice-labs/urcl-rs/blob/main/GLOSSARY.md)
 defines. In the command line `snailbox inbox bob list --unread`, for example, the program is
 `snailbox` and the Arguments are the four tokens after it. It conforms, so it is a URCL.
@@ -28,28 +28,30 @@ let arguments = ["inbox", "bob", "list", "--format=json", "--unread"];
 let command_line = CommandLine::new("snailbox", arguments);
 let urcl = command_line.parse().expect("the command line conforms");
 
-assert_eq!(urcl.program().as_bytes(), b"snailbox");
-let segments: Option<Vec<&str>> = urcl
+assert_eq!(urcl.program().to_str(), Ok("snailbox"));
+let segments: Result<Vec<&str>, _> = urcl
     .path()
     .segments()
     .iter()
     .map(|segment| segment.to_str())
     .collect();
-assert_eq!(segments, Some(vec!["inbox", "bob"]));
+assert_eq!(segments, Ok(vec!["inbox", "bob"]));
 assert_eq!(urcl.action().as_str(), "list");
 
 let format = urcl.flag("format").expect("the command line gives `--format`");
-assert_eq!(format.occurrences(), [Some(&b"json"[..])]);
+assert!(matches!(format.occurrences(), [Some(value)] if value.to_str() == Ok("json")));
 let unread = urcl.flag("unread").expect("the command line gives `--unread`");
-assert_eq!(unread.occurrences(), [None]);
+assert!(matches!(unread.occurrences(), [None]));
 
 let not_conforming = CommandLine::new("snailbox", ["--unread", "inbox"]);
 assert_eq!(not_conforming.parse().unwrap_err(), Error::NoAction);
 ```
 
-The program can be any token, and is given as its octets. A Segment holds octets too, which
-need not be text, so `to_str` returns `None` for one that is not UTF-8. Every Flag name
-appears once in `flags`, with each occurrence in order: the octets of its value, which can
+The program, which can be any token, a Segment and a Flag value hold octets, which need not
+be text. Each is a type of its own, and is read in the same two ways: `as_bytes` gives its
+octets as given, and `to_str` gives its text, or an error when the octets are not UTF-8.
+
+Every Flag name appears once in `flags`, with each occurrence in order: a value, which can
 be empty (`--name=`), or no value (`--name`). The names are in order of first appearance,
 but the order of Flags with different names means nothing. That is why a `Urcl` has no
 equality.

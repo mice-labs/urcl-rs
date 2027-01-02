@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::str;
+use std::str::{self, Utf8Error};
 
 use crate::{CommandLine, Error};
 
@@ -58,6 +58,15 @@ impl<'a> Program<'a> {
     pub fn as_bytes(&self) -> &'a [u8] {
         self.0
     }
+
+    /// The text of the program.
+    ///
+    /// # Errors
+    ///
+    /// A program whose octets are not UTF-8 gives a [`Utf8Error`].
+    pub fn to_str(&self) -> Result<&'a str, Utf8Error> {
+        str::from_utf8(self.0)
+    }
 }
 
 /// The Segments of a command line, which together name a Resource.
@@ -81,9 +90,13 @@ impl<'a> Segment<'a> {
         self.0
     }
 
-    /// The text of the Segment, or `None` when its octets are not UTF-8.
-    pub fn to_str(&self) -> Option<&'a str> {
-        str::from_utf8(self.0).ok()
+    /// The text of the Segment.
+    ///
+    /// # Errors
+    ///
+    /// A Segment whose octets are not UTF-8 gives a [`Utf8Error`].
+    pub fn to_str(&self) -> Result<&'a str, Utf8Error> {
+        str::from_utf8(self.0)
     }
 }
 
@@ -102,7 +115,7 @@ impl<'a> Action<'a> {
 #[derive(Debug, Clone)]
 pub struct Flag<'a> {
     name: &'a str,
-    occurrences: Vec<Option<&'a [u8]>>,
+    occurrences: Vec<Option<FlagValue<'a>>>,
 }
 
 impl<'a> Flag<'a> {
@@ -111,10 +124,30 @@ impl<'a> Flag<'a> {
         self.name
     }
 
-    /// The occurrences of the name, in order: the octets of a value, which can be empty
-    /// (`--name=`), or `None` for no value (`--name`).
-    pub fn occurrences(&self) -> &[Option<&'a [u8]>] {
+    /// The occurrences of the name, in order: a value, which can be empty (`--name=`), or
+    /// `None` for no value (`--name`).
+    pub fn occurrences(&self) -> &[Option<FlagValue<'a>>] {
         &self.occurrences
+    }
+}
+
+/// What one occurrence of a Flag has after its first `=`: any octets, or none at all.
+#[derive(Debug, Clone, Copy)]
+pub struct FlagValue<'a>(&'a [u8]);
+
+impl<'a> FlagValue<'a> {
+    /// The octets of the value, as given.
+    pub fn as_bytes(&self) -> &'a [u8] {
+        self.0
+    }
+
+    /// The text of the value.
+    ///
+    /// # Errors
+    ///
+    /// A value whose octets are not UTF-8 gives a [`Utf8Error`].
+    pub fn to_str(&self) -> Result<&'a str, Utf8Error> {
+        str::from_utf8(self.0)
     }
 }
 
@@ -167,16 +200,16 @@ fn as_name(octets: &[u8]) -> Option<&str> {
     matches.then_some(text)
 }
 
-fn flag_occurrence(token: &[u8]) -> Option<(&str, Option<&[u8]>)> {
+fn flag_occurrence(token: &[u8]) -> Option<(&str, Option<FlagValue<'_>>)> {
     let body = token.strip_prefix(b"--")?;
     let (before_value, value) = match body.iter().position(|&octet| octet == b'=') {
-        Some(equals) => (&body[..equals], Some(&body[equals + 1..])),
+        Some(equals) => (&body[..equals], Some(FlagValue(&body[equals + 1..]))),
         None => (body, None),
     };
     Some((as_name(before_value)?, value))
 }
 
-fn group_by_name<'a>(occurrences: Vec<(&'a str, Option<&'a [u8]>)>) -> Vec<Flag<'a>> {
+fn group_by_name<'a>(occurrences: Vec<(&'a str, Option<FlagValue<'a>>)>) -> Vec<Flag<'a>> {
     let mut flags: Vec<Flag<'a>> = Vec::new();
     // A scan of `flags` per occurrence would be quadratic in the distinct names, and the
     // Caller who chooses them is untrusted.

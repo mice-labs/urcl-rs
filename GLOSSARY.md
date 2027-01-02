@@ -29,6 +29,12 @@ A command line that conforms: a program, a Path, an Action and Flags. `Urcl` is 
 With the article it is one instance; "URCL" without one is the convention it conforms to.
 _Avoid_: Parse, invocation, call
 
+**Flag value**:
+What one occurrence of a Flag has after its first `=`, such as `json` in `--format=json`. It
+can be empty (`--format=`), which is not the same as no value (`--format`), and need not be
+UTF-8. `FlagValue` is its type.
+_Avoid_: argument, parameter, option value
+
 **Error**:
 Why a command line is not a URCL: the one rule of section 3.2 of the Specification it broke
 and, unless there is no Action, the index among its Arguments of the token that broke it.

@@ -6,4 +6,4 @@ mod parse;
 
 pub use command_line::CommandLine;
 pub use error::Error;
-pub use parse::{Action, Flag, Path, Program, Segment, Urcl};
+pub use parse::{Action, Flag, FlagValue, Path, Program, Segment, Urcl};

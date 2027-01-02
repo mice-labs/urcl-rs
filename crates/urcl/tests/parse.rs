@@ -1,12 +1,10 @@
 //! Tests of `urcl::CommandLine::parse`: a program and Arguments in, a Urcl or an Error out.
 //!
 //! They cover every row of the two tables in section 3.4 of the Specification, the edge cases
-//! of its section 3.1, a program that is any token, and which Error is given when a command
-//! line breaks several rules.
+//! of its section 3.1, a program that is any token, the text of a program, a Segment and a Flag
+//! value, and which Error is given when a command line breaks several rules.
 
-use std::str;
-
-use urcl::{CommandLine, Error, Urcl};
+use urcl::{CommandLine, Error, FlagValue, Urcl};
 
 /// Arguments as section 3.4 writes them: split at each space.
 fn split_at_spaces(arguments: &str) -> Vec<&[u8]> {
@@ -59,7 +57,7 @@ fn assert_flags(arguments: &str, expected: &[(&str, &[Option<&str>])]) {
         .iter()
         .map(|flag| {
             let values = flag.occurrences().iter();
-            let values = values.map(|value| value.map(|value| str::from_utf8(value).unwrap()));
+            let values = values.map(|value| value.map(|value| value.to_str().unwrap()));
             (flag.name(), values.collect())
         })
         .collect();
@@ -150,12 +148,15 @@ fn a_value_is_everything_after_the_first_equals_sign() {
 }
 
 #[test]
-fn a_value_that_is_not_utf8_is_given_as_its_octets() {
-    let command_line = snailbox(&[b"list", b"--x=\xff"]);
+fn a_flag_value_gives_its_text_or_an_error_when_it_is_not_utf8() {
+    let command_line = snailbox(&[b"list", "--x=é".as_bytes(), b"--x=a\xff"]);
     let urcl = command_line.parse().unwrap();
 
     let occurrences = urcl.flag("x").unwrap().occurrences();
-    assert_eq!(occurrences, [Some(b"\xff".as_slice())]);
+    let values: Vec<FlagValue> = occurrences.iter().map(|value| value.unwrap()).collect();
+    assert_eq!(values[0].to_str(), Ok("é"));
+    assert_eq!(values[1].to_str().unwrap_err().valid_up_to(), 1);
+    assert_eq!(values[1].as_bytes(), b"a\xff");
 }
 
 #[test]
@@ -169,14 +170,25 @@ fn a_flag_is_looked_up_by_its_exact_name() {
 }
 
 #[test]
-fn a_segment_gives_its_text_only_when_it_is_utf8() {
-    let command_line = snailbox(&["é".as_bytes(), b"\xff", b"show"]);
+fn a_program_gives_its_text_or_an_error_when_it_is_not_utf8() {
+    let command_line = CommandLine::new("é", ["show"]);
+    let urcl = command_line.parse().unwrap();
+    assert_eq!(urcl.program().to_str(), Ok("é"));
+
+    let command_line = CommandLine::new(b"a\xff", ["show"]);
+    let urcl = command_line.parse().unwrap();
+    assert_eq!(urcl.program().to_str().unwrap_err().valid_up_to(), 1);
+}
+
+#[test]
+fn a_segment_gives_its_text_or_an_error_when_it_is_not_utf8() {
+    let command_line = snailbox(&["é".as_bytes(), b"a\xff", b"show"]);
     let urcl = command_line.parse().unwrap();
 
     let segments = urcl.path().segments();
-    assert_eq!(segments[0].to_str(), Some("é"));
-    assert_eq!(segments[1].to_str(), None);
-    assert_eq!(segments[1].as_bytes(), b"\xff");
+    assert_eq!(segments[0].to_str(), Ok("é"));
+    assert_eq!(segments[1].to_str().unwrap_err().valid_up_to(), 1);
+    assert_eq!(segments[1].as_bytes(), b"a\xff");
 }
 
 #[track_caller]
