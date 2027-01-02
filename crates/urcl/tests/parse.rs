@@ -1,12 +1,13 @@
 //! Tests of `urcl::CommandLine::parse`: a program and Arguments in, a Urcl or an Error out.
 //!
-//! They cover every row of the two tables in section 3.4 of the Specification, the edge cases
-//! of its section 3.1, a program that is any token, the text of a program, a Segment and a Flag
-//! value, and which Error is given when a command line breaks several rules.
+//! They cover every row of the two tables in section 3.4 of the Specification and of the table
+//! in its section 3.5, the edge cases of its section 3.1, a program that is any token, the text
+//! of a program, a Segment and a Flag value, and which Error is given when a command line
+//! breaks several rules.
 
 use urcl::{CommandLine, Error, FlagValue, Urcl};
 
-/// Arguments as section 3.4 writes them: split at each space.
+/// Arguments as sections 3.4 and 3.5 write them: split at each space.
 fn split_at_spaces(arguments: &str) -> Vec<&[u8]> {
     arguments.split(' ').map(str::as_bytes).collect()
 }
@@ -112,6 +113,37 @@ fn each_conforming_example_of_section_3_4_has_the_path_action_and_flags_of_its_r
         &["inbox", "list", "message"],
         "show",
         &[],
+    );
+}
+
+#[track_caller]
+fn assert_full_path_and_action(urcl: &str, program: &str, path: &[&str], action: &str) {
+    let (given_program, arguments) = urcl.split_once(' ').unwrap();
+    let command_line = CommandLine::new(given_program, split_at_spaces(arguments));
+    let urcl = command_line.parse().unwrap();
+
+    let full_path = urcl.full_path();
+    assert_eq!(full_path.program().to_str(), Ok(program));
+    let segments = full_path.path().segments().iter();
+    let segments: Vec<&str> = segments.map(|segment| segment.to_str().unwrap()).collect();
+    assert_eq!(segments, path);
+    assert_eq!(urcl.action().as_str(), action);
+}
+
+#[test]
+fn each_example_of_section_3_5_has_the_full_path_and_action_of_its_row() {
+    assert_full_path_and_action("snailbox version", "snailbox", &[], "version");
+    assert_full_path_and_action(
+        "snailbox inbox bob message list",
+        "snailbox",
+        &["inbox", "bob", "message"],
+        "list",
+    );
+    assert_full_path_and_action(
+        "snailbox inbox bob message list --state=unread",
+        "snailbox",
+        &["inbox", "bob", "message"],
+        "list",
     );
 }
 

@@ -13,8 +13,7 @@ use crate::{CommandLine, Error};
 /// mean the same, and a comparison of what they hold would tell them apart.
 #[derive(Debug, Clone)]
 pub struct Urcl<'a> {
-    program: Program<'a>,
-    path: Path<'a>,
+    full_path: FullPath<'a>,
     action: Action<'a>,
     flags: Vec<Flag<'a>>,
 }
@@ -22,12 +21,17 @@ pub struct Urcl<'a> {
 impl<'a> Urcl<'a> {
     /// The program.
     pub fn program(&self) -> Program<'a> {
-        self.program
+        self.full_path.program()
     }
 
     /// The Path, which is empty when the command line names the CLI itself.
     pub fn path(&self) -> &Path<'a> {
-        &self.path
+        self.full_path.path()
+    }
+
+    /// The Full Path: the program and the Path together.
+    pub fn full_path(&self) -> &FullPath<'a> {
+        &self.full_path
     }
 
     /// The Action.
@@ -45,6 +49,29 @@ impl<'a> Urcl<'a> {
     /// line has no such Flag.
     pub fn flag(&self, name: &str) -> Option<&Flag<'a>> {
         self.flags.iter().find(|flag| flag.name == name)
+    }
+}
+
+/// The program and the Path of a URCL, which together name a Resource with the CLI it belongs
+/// to. With an empty Path it is the program alone, and names the CLI itself.
+///
+/// It has no equality: two Full Paths can name one Resource, as `snailbox inbox bob` and
+/// `./snailbox inbox bob` can, and this crate does not say when two programs are the same CLI.
+#[derive(Debug, Clone)]
+pub struct FullPath<'a> {
+    program: Program<'a>,
+    path: Path<'a>,
+}
+
+impl<'a> FullPath<'a> {
+    /// The program, as given.
+    pub fn program(&self) -> Program<'a> {
+        self.program
+    }
+
+    /// The Path, which can be empty.
+    pub fn path(&self) -> &Path<'a> {
+        &self.path
     }
 }
 
@@ -69,7 +96,8 @@ impl<'a> Program<'a> {
     }
 }
 
-/// The Segments of a command line, which together name a Resource.
+/// The Segments of a command line, which together name a Resource of the CLI the command line
+/// is given to. A [`FullPath`] also holds the program.
 #[derive(Debug, Clone)]
 pub struct Path<'a>(Vec<Segment<'a>>);
 
@@ -183,8 +211,10 @@ impl CommandLine {
             .collect::<Result<Vec<_>, _>>()?;
 
         Ok(Urcl {
-            program: Program(&self.program),
-            path: Path(before.iter().map(|token| Segment(token)).collect()),
+            full_path: FullPath {
+                program: Program(&self.program),
+                path: Path(before.iter().map(|token| Segment(token)).collect()),
+            },
             action: Action(action),
             flags: group_by_name(occurrences),
         })

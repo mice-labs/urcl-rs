@@ -4,10 +4,10 @@ Parses a command line into a URCL: its program, its Path, its Action and its Fla
 
 URCL (Uniform Resource Command Line) is an open convention for how a command line names a
 Resource and the Action taken on it. This crate implements section 3 of the Specification,
-as it stands at commit `f6cfe5b6796423162088e428af7c2fbf7d510a5ab38c4ec84369b2cb8a8d72a6`
+as it stands at commit `6ae8f1249f3c1be588b0726ed3b364a7296904aee61c949be1537ae5613962c9`
 of [mice-labs/urcl](https://github.com/mice-labs/urcl). A later commit may differ. The terms
-here, such as Segment and Flag, are those of that commit's `GLOSSARY.md`, except for command
-line, program, Arguments, a URCL and Flag value, which
+here, such as Arguments and Full Path, are those of that commit's `GLOSSARY.md`, except for
+program, Flag value and Error, which
 [this repository's glossary](https://github.com/mice-labs/urcl-rs/blob/main/GLOSSARY.md)
 defines. In the command line `snailbox inbox bob list --unread`, for example, the program is
 `snailbox` and the Arguments are the four tokens after it. It conforms, so it is a URCL.
@@ -50,6 +50,12 @@ assert_eq!(not_conforming.parse().unwrap_err(), Error::NoAction);
 The program, which can be any token, a Segment and a Flag value hold octets, which need not
 be text. Each is a type of its own, and is read in the same two ways: `as_bytes` gives its
 octets as given, and `to_str` gives its text, or an error when the octets are not UTF-8.
+
+A Path names a Resource only among those of one CLI. `full_path` gives the Full Path, the
+program and the Path together, which names the Resource with the CLI it belongs to:
+`snailbox inbox bob` in the example above. With an empty Path it is the program alone. Two
+Full Paths can name one Resource, as `snailbox inbox bob` and `./snailbox inbox bob` can.
+This crate does not say when two programs are the same CLI, so a `FullPath` has no equality.
 
 Every Flag name appears once in `flags`, with each occurrence in order: a value, which can
 be empty (`--name=`), or no value (`--name`). The names are in order of first appearance,
