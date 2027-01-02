@@ -1,6 +1,8 @@
 #[cfg(unix)]
 use std::{env, os::unix::ffi::OsStringExt};
 
+use crate::{Error, Urcl, parse};
+
 /// A program and its Arguments, the tokens after the one that names the program.
 ///
 /// It owns their octets, and need not conform: [`parse`](Self::parse) finds whether it does.
@@ -9,8 +11,8 @@ use std::{env, os::unix::ffi::OsStringExt};
 /// different names mean the same, and a comparison of their tokens would tell them apart.
 #[derive(Debug)]
 pub struct CommandLine {
-    pub(crate) program: Vec<u8>,
-    pub(crate) arguments: Vec<Vec<u8>>,
+    program: Vec<u8>,
+    arguments: Vec<Vec<u8>>,
 }
 
 impl CommandLine {
@@ -45,5 +47,14 @@ impl CommandLine {
         let mut tokens = env::args_os().map(OsStringExt::into_vec);
         let program = tokens.next().unwrap_or_default();
         Self::new(program, tokens)
+    }
+
+    /// Reads this command line as a URCL, which it is when it conforms.
+    ///
+    /// # Errors
+    ///
+    /// A command line that does not conform gives the one [`Error`] that says why.
+    pub fn parse(&self) -> Result<Urcl<'_>, Error> {
+        parse::parse(&self.program, &self.arguments)
     }
 }

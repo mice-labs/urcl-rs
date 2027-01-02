@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::str::{self, Utf8Error};
 
-use crate::{CommandLine, Error};
+use crate::Error;
 
 macro_rules! impl_octets_and_text {
     ($type:ident, $noun:literal) => {
@@ -26,8 +26,8 @@ macro_rules! impl_octets_and_text {
 /// A URCL, which is a command line that conforms: its program, its Path, its Action and its
 /// Flags.
 ///
-/// It borrows the octets of the [`CommandLine`] it was found from, with no decoding and no
-/// normalisation.
+/// It borrows the octets of the [`CommandLine`](crate::CommandLine) it was found from, with no
+/// decoding and no normalisation.
 ///
 /// It has no equality: two URCLs that differ only in the order of Flags with different names
 /// mean the same, and a comparison of what they hold would tell them apart.
@@ -168,46 +168,38 @@ struct FlagToken<'a> {
     value: Option<FlagValue<'a>>,
 }
 
-impl CommandLine {
-    /// Reads this command line as a URCL, which it is when it conforms.
-    ///
-    /// # Errors
-    ///
-    /// A command line that does not conform gives the one [`Error`] that says why.
-    pub fn parse(&self) -> Result<Urcl<'_>, Error> {
-        let positional_count = self
-            .arguments
-            .iter()
-            .take_while(|token| !token.starts_with(b"-"))
-            .count();
-        let (positional, rest) = self.arguments.split_at(positional_count);
+pub(crate) fn parse<'a>(program: &'a [u8], arguments: &'a [Vec<u8>]) -> Result<Urcl<'a>, Error> {
+    let positional_count = arguments
+        .iter()
+        .take_while(|token| !token.starts_with(b"-"))
+        .count();
+    let (positional, rest) = arguments.split_at(positional_count);
 
-        let (last, before) = positional.split_last().ok_or(Error::NoAction)?;
-        let action = as_name(last).ok_or(Error::ActionNotAName {
-            index: before.len(),
-        })?;
-        if let Some(index) = before.iter().position(Vec::is_empty) {
-            return Err(Error::EmptySegment { index });
-        }
-        let flag_tokens = rest
-            .iter()
-            .enumerate()
-            .map(|(offset, token)| {
-                as_flag_token(token).ok_or(Error::NotAFlag {
-                    index: positional_count + offset,
-                })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-
-        Ok(Urcl {
-            full_path: FullPath {
-                program: Program(&self.program),
-                path: Path(before.iter().map(|token| Segment(token)).collect()),
-            },
-            action: Action(action),
-            flags: group_by_name(flag_tokens),
-        })
+    let (last, before) = positional.split_last().ok_or(Error::NoAction)?;
+    let action = as_name(last).ok_or(Error::ActionNotAName {
+        index: before.len(),
+    })?;
+    if let Some(index) = before.iter().position(Vec::is_empty) {
+        return Err(Error::EmptySegment { index });
     }
+    let flag_tokens = rest
+        .iter()
+        .enumerate()
+        .map(|(offset, token)| {
+            as_flag_token(token).ok_or(Error::NotAFlag {
+                index: positional_count + offset,
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(Urcl {
+        full_path: FullPath {
+            program: Program(program),
+            path: Path(before.iter().map(|token| Segment(token)).collect()),
+        },
+        action: Action(action),
+        flags: group_by_name(flag_tokens),
+    })
 }
 
 fn as_name(octets: &[u8]) -> Option<&str> {
