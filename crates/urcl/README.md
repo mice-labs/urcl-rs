@@ -36,6 +36,9 @@ let segments: Result<Vec<&str>, _> = urcl
     .map(|segment| segment.to_str())
     .collect();
 assert_eq!(segments, Ok(vec!["inbox", "bob"]));
+let full_path = urcl.full_path();
+assert_eq!(full_path.program().to_str(), Ok("snailbox"));
+assert_eq!(full_path.path().segments().len(), 2);
 assert_eq!(urcl.action().as_str(), "list");
 
 let format = urcl.flag("format").expect("the command line gives `--format`");
