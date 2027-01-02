@@ -1,8 +1,8 @@
 # Glossary
 
 This repo implements [URCL](https://github.com/mice-labs/urcl), and uses its terms
-(Command line, Arguments, A URCL, Full Path, Path, Segment, Action, Flag and the rest) as
-urcl's `GLOSSARY.md` defines them at the commit that
+(Command line, Arguments, A URCL, Full Path, Path, Segment, Action, Flag, Caller and the
+rest) as urcl's `GLOSSARY.md` defines them at the commit that
 [the `urcl` crate's README](crates/urcl/README.md) names, not copied here. A later commit of
 urcl may define the terms differently. Terms of this repo's own are added below as they are
 resolved (`/mattpocock-skills:domain-modeling`).

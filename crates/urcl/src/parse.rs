@@ -3,6 +3,26 @@ use std::str::{self, Utf8Error};
 
 use crate::{CommandLine, Error};
 
+macro_rules! impl_octets_and_text {
+    ($type:ident, $noun:literal) => {
+        impl<'a> $type<'a> {
+            #[doc = concat!("The octets of the ", $noun, ", as given.")]
+            pub fn as_bytes(&self) -> &'a [u8] {
+                self.0
+            }
+
+            #[doc = concat!("The text of the ", $noun, ".")]
+            ///
+            /// # Errors
+            ///
+            #[doc = concat!("A ", $noun, " whose octets are not UTF-8 gives a [`Utf8Error`].")]
+            pub fn to_str(&self) -> Result<&'a str, Utf8Error> {
+                str::from_utf8(self.0)
+            }
+        }
+    };
+}
+
 /// A URCL, which is a command line that conforms: its program, its Path, its Action and its
 /// Flags.
 ///
@@ -80,21 +100,7 @@ impl<'a> FullPath<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct Program<'a>(&'a [u8]);
 
-impl<'a> Program<'a> {
-    /// The octets of the program, as given.
-    pub fn as_bytes(&self) -> &'a [u8] {
-        self.0
-    }
-
-    /// The text of the program.
-    ///
-    /// # Errors
-    ///
-    /// A program whose octets are not UTF-8 gives a [`Utf8Error`].
-    pub fn to_str(&self) -> Result<&'a str, Utf8Error> {
-        str::from_utf8(self.0)
-    }
-}
+impl_octets_and_text!(Program, "program");
 
 /// The Segments of a command line, which together name a Resource of the CLI the command line
 /// is given to. A [`FullPath`] also holds the program.
@@ -112,21 +118,7 @@ impl<'a> Path<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct Segment<'a>(&'a [u8]);
 
-impl<'a> Segment<'a> {
-    /// The octets of the Segment, as given.
-    pub fn as_bytes(&self) -> &'a [u8] {
-        self.0
-    }
-
-    /// The text of the Segment.
-    ///
-    /// # Errors
-    ///
-    /// A Segment whose octets are not UTF-8 gives a [`Utf8Error`].
-    pub fn to_str(&self) -> Result<&'a str, Utf8Error> {
-        str::from_utf8(self.0)
-    }
-}
+impl_octets_and_text!(Segment, "Segment");
 
 /// The word in a command line that says what is done to the Resource its Path names.
 #[derive(Debug, Clone, Copy)]
@@ -163,20 +155,11 @@ impl<'a> Flag<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct FlagValue<'a>(&'a [u8]);
 
-impl<'a> FlagValue<'a> {
-    /// The octets of the value, as given.
-    pub fn as_bytes(&self) -> &'a [u8] {
-        self.0
-    }
+impl_octets_and_text!(FlagValue, "value");
 
-    /// The text of the value.
-    ///
-    /// # Errors
-    ///
-    /// A value whose octets are not UTF-8 gives a [`Utf8Error`].
-    pub fn to_str(&self) -> Result<&'a str, Utf8Error> {
-        str::from_utf8(self.0)
-    }
+struct FlagToken<'a> {
+    name: &'a str,
+    value: Option<FlagValue<'a>>,
 }
 
 impl CommandLine {
@@ -200,11 +183,11 @@ impl CommandLine {
         if let Some(index) = before.iter().position(Vec::is_empty) {
             return Err(Error::EmptySegment { index });
         }
-        let occurrences = rest
+        let flag_tokens = rest
             .iter()
             .enumerate()
             .map(|(offset, token)| {
-                flag_occurrence(token).ok_or(Error::NotAFlag {
+                as_flag_token(token).ok_or(Error::NotAFlag {
                     index: positional_count + offset,
                 })
             })
@@ -216,7 +199,7 @@ impl CommandLine {
                 path: Path(before.iter().map(|token| Segment(token)).collect()),
             },
             action: Action(action),
-            flags: group_by_name(occurrences),
+            flags: group_by_name(flag_tokens),
         })
     }
 }
@@ -230,21 +213,22 @@ fn as_name(octets: &[u8]) -> Option<&str> {
     matches.then_some(text)
 }
 
-fn flag_occurrence(token: &[u8]) -> Option<(&str, Option<FlagValue<'_>>)> {
+fn as_flag_token(token: &[u8]) -> Option<FlagToken<'_>> {
     let body = token.strip_prefix(b"--")?;
     let (before_value, value) = match body.iter().position(|&octet| octet == b'=') {
         Some(equals) => (&body[..equals], Some(FlagValue(&body[equals + 1..]))),
         None => (body, None),
     };
-    Some((as_name(before_value)?, value))
+    let name = as_name(before_value)?;
+    Some(FlagToken { name, value })
 }
 
-fn group_by_name<'a>(occurrences: Vec<(&'a str, Option<FlagValue<'a>>)>) -> Vec<Flag<'a>> {
-    let mut flags: Vec<Flag<'a>> = Vec::new();
+fn group_by_name(flag_tokens: Vec<FlagToken<'_>>) -> Vec<Flag<'_>> {
+    let mut flags: Vec<Flag> = Vec::new();
     // A scan of `flags` per occurrence would be quadratic in the distinct names, and the
     // Caller who chooses them is untrusted.
-    let mut position_of: HashMap<&'a str, usize> = HashMap::new();
-    for (name, value) in occurrences {
+    let mut position_of: HashMap<&str, usize> = HashMap::new();
+    for FlagToken { name, value } in flag_tokens {
         let position = *position_of.entry(name).or_insert(flags.len());
         if position == flags.len() {
             flags.push(Flag {

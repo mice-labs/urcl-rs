@@ -289,7 +289,7 @@ fn every_token_after_the_action_must_be_a_flag() {
         &split_at_spaces("inbox bob message show -- 3f2a"),
         Error::NotAFlag { index: 4 },
     );
-    for not_a_flag in ["-", "--=x", "--State", "--2", "---x", "--a_b", "--é"] {
+    for not_a_flag in ["-", "-ab", "--=x", "--State", "--2", "---x", "--a_b", "--é"] {
         assert_error(
             &[b"list", not_a_flag.as_bytes()],
             Error::NotAFlag { index: 1 },
